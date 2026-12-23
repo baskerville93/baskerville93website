@@ -1,0 +1,8 @@
+_site/
+~$*
+.DS_Store
+__pycache__/
+# 國科會表格含個資，不可上傳
+C30*
+*.doc
+*.docx
