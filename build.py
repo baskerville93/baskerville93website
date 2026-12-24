@@ -100,7 +100,7 @@ def page(info, fn, title, body):
 <meta name="description" content="{escape(info['簡介'][:120])}">
 <link rel="stylesheet" href="assets/style.css">
 </head>
-<body>
+<body class="{fn.removesuffix('.html')}">
 <a class="skip" href="#main">跳到主要內容</a>
 <header><div class="wrap bar">
 <a class="site" href="index.html">{name}</a>
@@ -151,13 +151,20 @@ def main():
             f'<div><dt>{escape(d.get("期間", ""))}</dt><dd><strong>{escape(d.get(main_key, ""))}</strong>'
             f'<span>{escape(d.get(sub_key, ""))}</span></dd></div>' for d in items) + "</dl>"
 
+    # 補助單位以「國科會」開頭的列入國科會計畫，其餘列入其他計畫
+    nstc, other = [], []
+    for d in rows(wb, "計畫"):
+        (nstc if d.get("補助單位與角色", "").startswith("國科會") else other).append(d)
+    grants = "".join(f"<h3>{h}</h3>{timeline(g, '計畫名稱', '補助單位與角色')}"
+                     for h, g in (("國科會計畫", nstc), ("其他計畫", other)) if g)
+
     about = "".join(f"<p>{escape(p)}</p>" for p in info["簡介"].splitlines() if p.strip())
     mail = f'<p>{a("mailto:" + info["Email"], info["Email"])}</p>' if info["Email"] else ""
     page(info, "index.html", "Home", f"""<div class="intro"><h1>{escape(info['姓名'])}</h1>
 <p class="en" lang="en">{escape(info['英文姓名'])}</p><p class="role">{escape(info['職稱'])}</p></div>
 <section class="block" id="about"><h2>About</h2><div class="prose">{about}{mail}</div></section>
 <section class="block" id="experience"><h2>Experience</h2><div><h3>職務</h3>{timeline(rows(wb, "職務"), "職稱", "單位")}
-<h3>計畫</h3>{timeline(rows(wb, "計畫"), "計畫名稱", "補助單位與角色")}</div></section>
+{grants}</div></section>
 <section class="block" id="education"><h2>Education</h2><div>{timeline(rows(wb, "學歷"), "學位", "學校")}</div></section>""")
 
     # Research
@@ -165,7 +172,8 @@ def main():
     for d in newest(rows(wb, "出版品"), "年份"):
         link, f = url(d, "連結"), file(d)
         t = d.get("題名", "")
-        extra = " ".join(x for x in (a(f, "下載全文") if f else "",) if x)
+        buy = url(d, "購買連結")
+        extra = " ".join(x for x in (a(f, "下載全文") if f else "", a(buy, "購買書籍") if buy else "") if x)
         b = (a(link, t, "t") if link else f'<span class="t">{escape(t)}</span>') + \
             f'<span class="m">{joined(d.get("作者"), d.get("出處"), d.get("類型"))}</span>{extra}'
         items.append((year(d.get("年份", "")), b))
